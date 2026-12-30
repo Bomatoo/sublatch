@@ -9,7 +9,8 @@
 
 
 ![sublatch mpv demo](https://raw.githubusercontent.com/Bomatoo/sublatch/main/docs/demo.gif)
-*Pressing `Alt+s` in `mpv` to fetch, audio-sync, and load subtitles without interrupting playback (trimmed for brevity). Demo footage: Tears of Steel ? (CC) Blender Foundation.*
+
+*Pressing `Alt+s` in `mpv` to fetch, audio-sync, and load subtitles without interrupting playback (trimmed for brevity). Demo footage: Tears of Steel — (CC) Blender Foundation.*
 
 ## Why sublatch?
 
