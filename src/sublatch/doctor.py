@@ -44,7 +44,14 @@ def run_doctor(console: Console) -> bool:
 
     cfg_path = get_config_path()
     cfg = load_config(cfg_path)
-    creds_note = "OpenSubtitles.com configured" if cfg.provider_configs() else "no credentials set"
+    configured: list[str] = []
+    if cfg.provider_configs():
+        configured.append("OpenSubtitles.com")
+    if cfg.subdl_api_key.strip():
+        configured.append("SubDL")
+    elif cfg.resolved_subdl_api_key():
+        configured.append("SubDL via env")
+    creds_note = f"{' + '.join(configured)} configured" if configured else "no credentials set"
     add(
         "Config file",
         cfg_path.exists(),

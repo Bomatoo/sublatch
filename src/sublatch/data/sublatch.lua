@@ -11,6 +11,42 @@ local opts = {
 options.read_options(opts, "sublatch")
 
 local running = false
+local overlay = mp.create_osd_overlay("ass-events")
+local status_timer = nil
+local ticks = 0
+local spinner = { "|", "/", "-", "\\" }
+
+local function render_status(base_msg)
+    local frame = spinner[(ticks % #spinner) + 1]
+    local seconds = math.floor(ticks / 2)
+    overlay.data = string.format(
+        "{\\an7\\fs22\\bord1.5\\shad0\\1c&HFFFFFF&\\3c&H000000&}%s [%s %ds]",
+        base_msg,
+        frame,
+        seconds
+    )
+    overlay:update()
+end
+
+local function clear_status()
+    if status_timer then
+        status_timer:kill()
+        status_timer = nil
+    end
+    overlay:remove()
+end
+
+local function start_status(base_msg)
+    clear_status()
+    ticks = 0
+    render_status(base_msg)
+    status_timer = mp.add_periodic_timer(0.5, function()
+        ticks = ticks + 1
+        render_status(base_msg)
+    end)
+end
+
+mp.register_event("shutdown", clear_status)
 
 local function resolve_local_path(p)
     if not p or p == "" or p:match("^https?://") then
@@ -43,7 +79,7 @@ local function invoke_sublatch(args, start_msg, reload_active)
     end
 
     running = true
-    mp.osd_message(start_msg, 5)
+    start_status(start_msg)
 
     mp.command_native_async({
         name = "subprocess",
@@ -53,6 +89,8 @@ local function invoke_sublatch(args, start_msg, reload_active)
         args = args,
     }, function(success, result, err)
         running = false
+        clear_status()
+
         if not success or result.status ~= 0 then
             local msg = (result and result.stderr and result.stderr ~= "") and result.stderr or (err or "failed")
             mp.msg.error("sublatch error: " .. msg)
@@ -97,7 +135,7 @@ local function fetch_and_sync()
         return
     end
     local args = { opts.binary, "sync", path, "-l", opts.languages, "--mpv-output" }
-    invoke_sublatch(args, "sublatch: fetching & syncing (" .. opts.languages .. ")...", false)
+    invoke_sublatch(args, "sublatch: fetching & syncing (" .. opts.languages .. ")", false)
 end
 
 local function resync_current()
@@ -109,10 +147,10 @@ local function resync_current()
     local ext_sub = active_external_sub()
     if ext_sub then
         local args = { opts.binary, "sync", path, "--sync-only", ext_sub, "--mpv-output" }
-        invoke_sublatch(args, "sublatch: re-syncing active subtitle...", true)
+        invoke_sublatch(args, "sublatch: re-syncing active subtitle", true)
     else
         local args = { opts.binary, "sync", path, "-l", opts.languages, "--resync", "--mpv-output" }
-        invoke_sublatch(args, "sublatch: re-syncing sidecar subtitle...", false)
+        invoke_sublatch(args, "sublatch: re-syncing sidecar subtitle", false)
     end
 end
 

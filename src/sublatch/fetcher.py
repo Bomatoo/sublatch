@@ -6,6 +6,7 @@ from babelfish import Language
 from subliminal import download_best_subtitles, region, save_subtitles, scan_video
 
 from sublatch.config import AppConfig, get_cache_dir
+from sublatch.subdl import fetch_subdl_subtitle
 
 
 def _ensure_cache_configured() -> None:
@@ -14,15 +15,15 @@ def _ensure_cache_configured() -> None:
         region.configure("dogpile.cache.dbm", arguments={"filename": str(cache_file)})
 
 
-def _parse_languages(codes: list[str]) -> set[Language]:
-    langs: set[Language] = set()
+def _parse_languages(codes: list[str]) -> list[tuple[str, Language]]:
+    parsed: list[tuple[str, Language]] = []
     for code in codes:
         cleaned = code.strip()
         if cleaned:
-            langs.add(Language.fromietf(cleaned))
-    if not langs:
+            parsed.append((cleaned, Language.fromietf(cleaned)))
+    if not parsed:
         raise ValueError("At least one valid IETF language code (e.g. 'en', 'ar') is required.")
-    return langs
+    return parsed
 
 
 def _matching_srts(video_path: Path) -> list[Path]:
@@ -43,7 +44,8 @@ def fetch_subtitles(
 ) -> list[Path]:
     """Download best subtitles beside video_path and return the saved file paths."""
     _ensure_cache_configured()
-    lang_set = _parse_languages(languages)
+    parsed_langs = _parse_languages(languages)
+    lang_set = {lang for _, lang in parsed_langs}
 
     video = scan_video(str(video_path))
     if force:
@@ -55,28 +57,63 @@ def fetch_subtitles(
         if hasattr(video, "series"):
             video.series = title_override
 
-    kwargs: dict[str, object] = {
-        "hearing_impaired": config.hearing_impaired,
-    }
-    if config.providers:
-        kwargs["providers"] = config.providers
-    provider_configs = config.provider_configs()
-    if provider_configs:
-        kwargs["provider_configs"] = provider_configs
-
-    before_mtimes = {p: p.stat().st_mtime_ns for p in _matching_srts(video_path)}
-
-    best = download_best_subtitles({video}, lang_set, **kwargs)
-    subs = best.get(video, [])
-    if not subs:
-        return []
-
-    save_subtitles(video, subs, encoding="utf-8")
+    subliminal_providers = [p for p in config.providers if p.lower() != "subdl"]
+    run_subliminal = (not config.providers) or bool(subliminal_providers)
+    allow_subdl = (not config.providers) or any(p.lower() == "subdl" for p in config.providers)
 
     saved_paths: list[Path] = []
-    for p in _matching_srts(video_path):
-        prev = before_mtimes.get(p)
-        if prev is None or p.stat().st_mtime_ns != prev:
-            saved_paths.append(p)
+    satisfied_langs: set[Language] = set(video.subtitle_languages)
+
+    if run_subliminal:
+        kwargs: dict[str, object] = {
+            "hearing_impaired": config.hearing_impaired,
+        }
+        if subliminal_providers:
+            kwargs["providers"] = subliminal_providers
+        provider_configs = config.provider_configs()
+        if provider_configs:
+            kwargs["provider_configs"] = provider_configs
+
+        before_mtimes = {p: p.stat().st_mtime_ns for p in _matching_srts(video_path)}
+
+        best = download_best_subtitles({video}, lang_set, **kwargs)
+        subs = best.get(video, [])
+        if subs:
+            save_subtitles(video, subs, encoding="utf-8")
+            for sub in subs:
+                if getattr(sub, "language", None):
+                    satisfied_langs.add(sub.language)
+
+            for p in _matching_srts(video_path):
+                prev = before_mtimes.get(p)
+                if prev is None or p.stat().st_mtime_ns != prev:
+                    saved_paths.append(p)
+
+    subdl_key = config.resolved_subdl_api_key()
+    if allow_subdl and subdl_key:
+        title = (
+            title_override
+            or getattr(video, "series", None)
+            or getattr(video, "title", None)
+        )
+        year = getattr(video, "year", None)
+        season = getattr(video, "season", None)
+        episode = getattr(video, "episode", None)
+
+        for raw_code, lang_obj in parsed_langs:
+            if lang_obj in satisfied_langs:
+                continue
+            subdl_path = fetch_subdl_subtitle(
+                video_path=video_path,
+                lang_code=raw_code,
+                api_key=subdl_key,
+                title=title,
+                year=year,
+                season=season,
+                episode=episode,
+                hearing_impaired=config.hearing_impaired,
+            )
+            if subdl_path is not None and subdl_path not in saved_paths:
+                saved_paths.append(subdl_path)
 
     return saved_paths

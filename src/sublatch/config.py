@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from dataclasses import dataclass, field
+import os
 from pathlib import Path
 import sys
 
@@ -23,6 +24,7 @@ class AppConfig:
     providers: list[str] = field(default_factory=list)
     opensubtitlescom_username: str = ""
     opensubtitlescom_password: str = ""
+    subdl_api_key: str = ""
 
     def provider_configs(self) -> dict[str, dict[str, str]]:
         configs: dict[str, dict[str, str]] = {}
@@ -32,6 +34,9 @@ class AppConfig:
                 "password": self.opensubtitlescom_password,
             }
         return configs
+
+    def resolved_subdl_api_key(self) -> str:
+        return self.subdl_api_key.strip() or os.environ.get("SUBDL_API_KEY", "").strip()
 
 
 def get_config_path() -> Path:
@@ -56,6 +61,7 @@ def load_config(path: Path | None = None) -> AppConfig:
     sync = raw.get("sync", {})
     providers = raw.get("providers", {})
     oscom = providers.get("opensubtitlescom", {})
+    subdl = providers.get("subdl", {})
 
     return AppConfig(
         languages=list(general.get("languages", ["en"])),
@@ -66,6 +72,7 @@ def load_config(path: Path | None = None) -> AppConfig:
         providers=list(providers.get("enabled", [])),
         opensubtitlescom_username=str(oscom.get("username", "")),
         opensubtitlescom_password=str(oscom.get("password", "")),
+        subdl_api_key=str(subdl.get("api_key", "")),
     )
 
 
@@ -90,6 +97,9 @@ def write_default_config(overwrite: bool = False, path: Path | None = None) -> P
             "opensubtitlescom": {
                 "username": "",
                 "password": "",
+            },
+            "subdl": {
+                "api_key": "",
             },
         },
     }

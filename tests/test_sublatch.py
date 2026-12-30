@@ -183,3 +183,114 @@ def test_cli_resync_dry_run(tmp_path: Path) -> None:
     res = runner.invoke(app, ["sync", str(tmp_path), "--resync", "--dry-run"])
     assert res.exit_code == 0
     assert "Re-sync film.en.srt" in res.stdout
+
+
+def test_config_subdl_env_fallback(tmp_path: Path, monkeypatch) -> None:
+    from sublatch.config import load_config, write_default_config
+
+    cfg_path = write_default_config(path=tmp_path / "config.toml")
+    monkeypatch.setenv("SUBDL_API_KEY", "env-secret-key")
+    cfg = load_config(cfg_path)
+    assert cfg.subdl_api_key == ""
+    assert cfg.resolved_subdl_api_key() == "env-secret-key"
+
+    cfg.subdl_api_key = "file-secret-key"
+    assert cfg.resolved_subdl_api_key() == "file-secret-key"
+
+
+def test_subdl_rank_and_extract_zip() -> None:
+    import io
+    import zipfile
+    from sublatch.subdl import extract_subtitle_to_srt, rank_subdl_candidates
+
+    candidates = [
+        {"url": "/subtitle/1.zip", "release_name": "Example.Film.2023.720p.WEBRip", "hi": True},
+        {
+            "url": "/subtitle/2.zip",
+            "release_name": "Example.Film.2023.1080p.BluRay-DiN",
+            "hi": False,
+        },
+        {"url": "/subtitle/3.zip", "release_name": "Other.Release.480p", "hi": False},
+    ]
+    ranked = rank_subdl_candidates(
+        candidates,
+        video_stem="Example.Film.2023.1080p.BluRay-DiN",
+        hearing_impaired=False,
+    )
+    assert ranked[0]["url"] == "/subtitle/2.zip"
+    assert ranked[-1]["url"] == "/subtitle/1.zip"
+
+    buf = io.BytesIO()
+    with zipfile.ZipFile(buf, "w") as zf:
+        zf.writestr("__MACOSX/._junk.srt", "ignore")
+        zf.writestr("notes.txt", "readme")
+        zf.writestr(
+            "Show.S01E01.srt",
+            "1\n00:00:01,000 --> 00:00:02,000\nWrong ep\n",
+        )
+        zf.writestr(
+            "Show.S01E02.1080p.srt",
+            "1\n00:00:01,000 --> 00:00:02,000\nRight ep\n",
+        )
+
+    srt = extract_subtitle_to_srt(
+        buf.getvalue(),
+        video_stem="Show.S01E02.1080p.BluRay",
+        lang_code="en",
+        season=1,
+        episode=2,
+    )
+    assert srt is not None
+    assert "Right ep" in srt
+
+
+def test_subdl_arabic_cp1256_decoding() -> None:
+    from sublatch.subdl import extract_subtitle_to_srt
+
+    arabic_srt = "1\n00:00:01,000 --> 00:00:03,000\n\u0645\u0631\u062d\u0628\u0627\n"
+    raw = arabic_srt.encode("cp1256")
+    decoded = extract_subtitle_to_srt(raw, video_stem="Film.2023", lang_code="ar")
+    assert decoded is not None
+    assert "\u0645\u0631\u062d\u0628\u0627" in decoded
+
+
+def test_fetcher_falls_back_to_subdl_when_subliminal_misses(tmp_path: Path, monkeypatch) -> None:
+    import sublatch.fetcher as fetcher
+    from sublatch.config import AppConfig
+
+    class FakeVideo:
+        title = "Example Film"
+        year = 2023
+
+        def __init__(self) -> None:
+            self.subtitle_languages: set[object] = set()
+
+    video_file = tmp_path / "Example.Film.2023.mkv"
+    video_file.write_bytes(b"fake")
+    fake_video = FakeVideo()
+
+    monkeypatch.setattr(fetcher, "_ensure_cache_configured", lambda: None)
+    monkeypatch.setattr(fetcher, "scan_video", lambda _: fake_video)
+    monkeypatch.setattr(fetcher, "download_best_subtitles", lambda videos, langs, **kw: {})
+
+    def fake_subdl(video_path: Path, lang_code: str, api_key: str, **kw) -> Path:
+        assert api_key == "test-key"
+        out = video_path.with_name(f"{video_path.stem}.{lang_code}.srt")
+        out.write_text("1\n00:00:01,000 --> 00:00:02,000\nHi\n", encoding="utf-8")
+        return out
+
+    monkeypatch.setattr(fetcher, "fetch_subdl_subtitle", fake_subdl)
+
+    cfg = AppConfig(subdl_api_key="test-key")
+    saved = fetcher.fetch_subtitles(video_file, ["en"], cfg)
+    assert saved == [tmp_path / "Example.Film.2023.en.srt"]
+
+
+def test_mpv_lua_contains_persistent_overlay() -> None:
+    from importlib import resources
+
+    lua = resources.files("sublatch.data").joinpath("sublatch.lua").read_text(encoding="utf-8")
+    assert "create_osd_overlay" in lua
+    assert "add_periodic_timer" in lua
+    assert r"[^\r\n]+" in lua
+    assert r"\\an7" in lua

@@ -1,6 +1,7 @@
 # sublatch
 
 [![CI](https://github.com/Bomatoo/sublatch/actions/workflows/ci.yml/badge.svg)](https://github.com/Bomatoo/sublatch/actions/workflows/ci.yml)
+[![PyPI version](https://img.shields.io/pypi/v/sublatch.svg)](https://pypi.org/project/sublatch/)
 ![Python 3.10+](https://img.shields.io/badge/python-3.10%2B-blue.svg)
 ![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)
 
@@ -21,10 +22,11 @@ If you watch local movies in `mpv` without running a full Plex/Jellyfin/Bazarr s
 
 ## Features
 
+- **SubDL fallback provider:** Automatically falls back to SubDL when `subliminal` misses (configure `[providers.subdl]` in `config.toml` or set `SUBDL_API_KEY`).
 - **One-command fetch + sync:** Downloads top-scoring subtitles with `subliminal` and aligns them with `ffsubsync` (including `--gss` framerate drift correction).
 - **Smart reference probing:** Inspects tracks via `ffprobe`—aligns quickly against non-forced embedded text subtitles when present, skips bitmap tracks (PGS/VobSub) and forced-only stubs, and falls back to pure audio VAD (`webrtc`) automatically if a subtitle alignment scores poorly.
 - **Clean UTF-8 output:** Re-encodes final `.srt` files to UTF-8 without BOM via `pysubs2` so accented European and Arabic scripts render cleanly.
-- **Live async `mpv` plugin:** One command (`sublatch install-mpv`) installs two non-blocking hotkeys:
+- **Live async `mpv` plugin:** One command (`sublatch install-mpv`) installs two non-blocking hotkeys with a persistent elapsed-time OSD indicator:
   - **`Alt+s`** — Fetch, sync, and load subtitles while playback continues.
   - **`Alt+r`** — Re-sync the currently active external subtitle in place and hot-reload it.
 - **Batch folder mode + `--dry-run`:** Process a whole movie directory safely with a summary report.
