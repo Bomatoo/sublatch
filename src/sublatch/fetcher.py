@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import inspect
 from pathlib import Path
 
 from babelfish import Language
@@ -35,6 +36,22 @@ def _matching_srts(video_path: Path) -> list[Path]:
     )
 
 
+def _build_subliminal_kwargs(
+    config: AppConfig,
+    subliminal_providers: list[str],
+) -> dict[str, object]:
+    params = inspect.signature(download_best_subtitles).parameters
+    kwargs: dict[str, object] = {}
+    if "hearing_impaired" in params:
+        kwargs["hearing_impaired"] = config.hearing_impaired
+    if subliminal_providers:
+        kwargs["providers"] = subliminal_providers
+    provider_configs = config.provider_configs()
+    if provider_configs:
+        kwargs["provider_configs"] = provider_configs
+    return kwargs
+
+
 def fetch_subtitles(
     video_path: Path,
     languages: list[str],
@@ -65,14 +82,7 @@ def fetch_subtitles(
     satisfied_langs: set[Language] = set(video.subtitle_languages)
 
     if run_subliminal:
-        kwargs: dict[str, object] = {
-            "hearing_impaired": config.hearing_impaired,
-        }
-        if subliminal_providers:
-            kwargs["providers"] = subliminal_providers
-        provider_configs = config.provider_configs()
-        if provider_configs:
-            kwargs["provider_configs"] = provider_configs
+        kwargs = _build_subliminal_kwargs(config, subliminal_providers)
 
         before_mtimes = {p: p.stat().st_mtime_ns for p in _matching_srts(video_path)}
 

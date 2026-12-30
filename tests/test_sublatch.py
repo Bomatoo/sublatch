@@ -294,3 +294,23 @@ def test_mpv_lua_contains_persistent_overlay() -> None:
     assert "add_periodic_timer" in lua
     assert r"[^\r\n]+" in lua
     assert r"\\an7" in lua
+
+
+def test_subliminal_kwargs_match_installed_api() -> None:
+    import inspect
+    from subliminal import ProviderPool, download_best_subtitles
+    from sublatch.config import AppConfig
+    from sublatch.fetcher import _build_subliminal_kwargs
+
+    cfg = AppConfig(
+        hearing_impaired=True,
+        providers=["podnapisi", "subdl"],
+        opensubtitlescom_username="u",
+        opensubtitlescom_password="p",
+    )
+    kwargs = _build_subliminal_kwargs(cfg, ["podnapisi"])
+    allowed = (
+        set(inspect.signature(download_best_subtitles).parameters)
+        | set(inspect.signature(ProviderPool.__init__).parameters)
+    )
+    assert set(kwargs).issubset(allowed)

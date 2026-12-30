@@ -15,7 +15,7 @@ import pysubs2
 
 SUBDL_API_URL = "https://api.subdl.com/api/v1/subtitles"
 SUBDL_DL_BASE = "https://dl.subdl.com"
-USER_AGENT = "sublatch/0.2.0 (+https://github.com/Bomatoo/sublatch)"
+USER_AGENT = "sublatch/0.2.1 (+https://github.com/Bomatoo/sublatch)"
 
 _SUBDL_LANG_OVERRIDES = {
     "pt-br": "BR_PT",
