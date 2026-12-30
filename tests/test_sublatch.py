@@ -314,3 +314,24 @@ def test_subliminal_kwargs_match_installed_api() -> None:
         | set(inspect.signature(ProviderPool.__init__).parameters)
     )
     assert set(kwargs).issubset(allowed)
+
+
+def test_normalize_video_metadata_ignores_collection_folder() -> None:
+    from subliminal import Movie
+    from sublatch.fetcher import _min_subliminal_score, _normalize_video_metadata
+
+    col_path = Path(
+        "E:/Movies/Mad Max Collection [1979-2024] 1080p BluRay x265/"
+        "Furiosa A Mad Max Saga [2024].mkv"
+    )
+    video = Movie.fromname(str(col_path))
+    _normalize_video_metadata(video, col_path)
+    assert video.title == "Furiosa A Mad Max Saga"
+    assert video.year == 2024
+    assert _min_subliminal_score(video) > 60
+
+    generic_path = Path("E:/Movies/Inception (2010)/movie.mkv")
+    generic_video = Movie.fromname(str(generic_path))
+    _normalize_video_metadata(generic_video, generic_path)
+    assert generic_video.title == "Inception"
+    assert generic_video.year == 2010
