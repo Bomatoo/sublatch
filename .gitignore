@@ -1,0 +1,13 @@
+__pycache__/
+*.py[cod]
+*.egg-info/
+.venv/
+venv/
+dist/
+build/
+.pytest_cache/
+.ruff_cache/
+*.bak
+*.srt
+setup_sublatch.ps1
+upgrade_sublatch.ps1
