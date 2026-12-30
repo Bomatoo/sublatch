@@ -42,12 +42,12 @@ If you watch local movies in `mpv` without running a full Plex/Jellyfin/Bazarr s
 
 Using `pipx` (recommended—avoids `PATH` issues on Windows):
 ```bash
-pipx install git+https://github.com/Bomatoo/sublatch.git
+pipx install sublatch
 ```
 
 Using `uv`:
 ```bash
-uv tool install git+https://github.com/Bomatoo/sublatch.git
+uv tool install sublatch
 ```
 
 From a local clone:
