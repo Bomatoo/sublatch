@@ -7,6 +7,10 @@
 
 **Fetch, audio-sync, and load clean UTF-8 subtitles for `mpv` and local media in one shot—no media server required.**
 
+
+![sublatch mpv demo](https://raw.githubusercontent.com/Bomatoo/sublatch/main/docs/demo.gif)
+*Pressing `Alt+s` in `mpv` to fetch, audio-sync, and load subtitles without interrupting playback (trimmed for brevity). Demo footage: Tears of Steel ? (CC) Blender Foundation.*
+
 ## Why sublatch?
 
 If you watch local movies in `mpv` without running a full Plex/Jellyfin/Bazarr stack, subtitle setup usually breaks in two places:
